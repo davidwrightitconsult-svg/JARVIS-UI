@@ -1,5 +1,5 @@
 /**
- * TopBar — the persistent header showing J.A.R.V.I.S. branding,
+ * TopBar — the persistent header showing A.L.F.R.E.D. branding,
  * stream status, mode, system status, and timestamp.
  *
  * Extracted from App.tsx during Phase 8d (router refactor).
@@ -49,10 +49,10 @@ export default function TopBar({
     <header className="h-14 bg-jarvis-panel border-b border-jarvis-border flex items-center px-6 gap-6">
       <div className="flex items-center gap-3">
         <span className="font-mono text-jarvis-cyan text-lg font-bold tracking-widest">
-          J.A.R.V.I.S.
+          A.L.F.R.E.D.
         </span>
         <span className="text-jarvis-textMuted text-xs font-mono">
-          Autonomous Trading Platform
+          Autonomous Logic & Financial Risk Evaluation Director
         </span>
       </div>
       <div className="flex-1" />

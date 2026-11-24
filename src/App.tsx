@@ -75,6 +75,7 @@ function Layout() {
   useEffect(() => {
     if (!voice.transcript || voice.transcript === lastHandled) return
     setLastHandled(voice.transcript)
+    console.log('[VOICE] Transcript:', JSON.stringify(voice.transcript))
 
     // Add the "heard" message
     const heardId = voiceMsgIdRef.current++

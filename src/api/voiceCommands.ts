@@ -1,5 +1,6 @@
 /**
  * voiceCommands — Alfred's situational awareness engine.
+ * Includes Directive Command Center voice controls.
  */
 
 import type { DashboardResponse } from './client'
@@ -96,8 +97,9 @@ function formatSignal(signal: string): string {
 // ---- Command registry ----
 
 const COMMANDS: ParsedCommand[] = [
+  // ---- Conversational ----
   { intent: 'greeting',
-    matches: (t) => /\b(hello|hi|hey|good (morning|afternoon|evening))\b/.test(normalize(t)),
+    matches: (t) => /\b(hello|hi|hey|good (morning|afternoon|evening)|greetings)\b/.test(normalize(t)),
     handle: async () => {
       const hour = new Date().getHours()
       if (hour < 12) return { reply: 'Good morning, sir. The markets are already restless, I see.' }
@@ -105,32 +107,39 @@ const COMMANDS: ParsedCommand[] = [
       return { reply: 'Good evening, sir. Shall we see if we can make a profit before the night is out?' }
     } },
   { intent: 'who_are_you',
-    matches: (t) => /\b(who are you|what are you|what is your name)\b/.test(normalize(t)),
+    matches: (t) => /\b(who are you|what are you|what is your name|introduce yourself|tell me about yourself)\b/.test(normalize(t)),
     handle: async () => {
-      return { reply: 'I am J.A.R.V.I.S., sir. Just A Rather Very Intelligent System. I am here to monitor the markets, manage the risk, and offer commentary whether you ask for it or not.' }
+      return { reply: 'I am A.L.F.R.E.D., sir. Autonomous Logic and Financial Risk Evaluation Director. I monitor the markets, manage the risk, and offer commentary whether you ask for it or not.' }
+    } },
+  { intent: 'thanks',
+    matches: (t) => /\b(thanks|thank you|cheers|appreciate it)\b/.test(normalize(t)),
+    handle: async () => {
+      return { reply: 'It is, as ever, my pleasure, sir. Though a word of caution: gratitude does not pay the bills.' }
     } },
 
+  // ---- Navigation ----
   { intent: 'go_home',
-    matches: (t) => /\b(go home|home|dashboard|main screen)\b/.test(normalize(t)),
+    matches: (t) => /\b(go home|home|dashboard|main screen|back to home)\b/.test(normalize(t)),
     handle: async (ctx) => { ctx.navigate('/'); return { reply: 'Returning to the primary dashboard, sir.' } } },
   { intent: 'go_markets',
-    matches: (t) => /\b(show markets|go to markets|open markets|markets page)\b/.test(normalize(t)),
-    handle: async (ctx) => { ctx.navigate('/markets'); return { reply: 'Opening the market scanner, sir.' } } },
+    matches: (t) => /\b(show markets|go to markets|open markets|markets page|market scanner)\b/.test(normalize(t)),
+    handle: async (ctx) => { ctx.navigate('/markets'); return { reply: 'Opening the market scanner, sir. Do try to spot the good ones.' } } },
   { intent: 'go_trades',
-    matches: (t) => /\b(show trades|go to trades|open trades|trades page)\b/.test(normalize(t)),
-    handle: async (ctx) => { ctx.navigate('/trades'); return { reply: 'Opening the trade history.' } } },
+    matches: (t) => /\b(show trades|go to trades|open trades|trades page|trade history|my trades)\b/.test(normalize(t)),
+    handle: async (ctx) => { ctx.navigate('/trades'); return { reply: 'Opening the trade history. I do hope the losses are not too embarrassing.' } } },
   { intent: 'go_strategies',
-    matches: (t) => /\b(show strategies|go to strategies|open strategies|strategies page)\b/.test(normalize(t)),
-    handle: async (ctx) => { ctx.navigate('/strategies'); return { reply: 'The strategy registry, sir.' } } },
+    matches: (t) => /\b(show strategies|go to strategies|open strategies|strategies page|strategy library)\b/.test(normalize(t)),
+    handle: async (ctx) => { ctx.navigate('/strategies'); return { reply: 'The strategy registry, sir. Twelve sophisticated approaches, none of which have yet been proven to work.' } } },
   { intent: 'go_research',
-    matches: (t) => /\b(show research|go to research|open research|research page)\b/.test(normalize(t)),
-    handle: async (ctx) => { ctx.navigate('/research'); return { reply: 'Opening the research library.' } } },
+    matches: (t) => /\b(show research|go to research|open research|research page|books)\b/.test(normalize(t)),
+    handle: async (ctx) => { ctx.navigate('/research'); return { reply: 'Opening the research library. Eleven volumes of collective human wisdom.' } } },
   { intent: 'go_settings',
-    matches: (t) => /\b(show settings|go to settings|open settings|settings page)\b/.test(normalize(t)),
-    handle: async (ctx) => { ctx.navigate('/settings'); return { reply: 'Opening the settings panel.' } } },
+    matches: (t) => /\b(show settings|go to settings|open settings|settings page|configuration)\b/.test(normalize(t)),
+    handle: async (ctx) => { ctx.navigate('/settings'); return { reply: 'Opening the settings panel, sir. Please do resist the temptation to press anything alarming.' } } },
 
+  // ---- Portfolio & Financial Awareness (Extensive) ----
   { intent: 'query_balance',
-    matches: (t) => /\b(balance|equity|how much money|account value|net worth)\b/.test(normalize(t)),
+    matches: (t) => /\b(balance|equity|how much money|account value|net worth|account balance|total cash|how much do i have|what do i have)\b/.test(normalize(t)),
     handle: async (ctx) => {
       if (!ctx.dashboard) return { reply: 'Dashboard data not loaded yet, sir.' }
       const equity = ctx.dashboard.portfolio.equity ?? 0
@@ -138,51 +147,81 @@ const COMMANDS: ParsedCommand[] = [
       const atRisk = ctx.dashboard.portfolio.at_risk ?? 0
       const bankroll = ctx.dashboard.portfolio.bankroll ?? 0
       const ret = ((equity - bankroll) / bankroll) * 100
-      
+
       let reply = `Your current equity stands at ${dollarsToWords(equity)}, sir. `
       reply += `Of that, ${dollarsToWords(cash)} is in cash, and ${dollarsToWords(atRisk)} is currently at risk. `
       reply += `This represents a ${percentToWords(ret)} change from your starting bankroll. `
+      if (ret < -5) reply += `I am sure it is nothing a bit of patience and a strong cup of tea cannot fix.`
       return { reply }
     } },
 
+  { intent: 'query_pnl',
+    matches: (t) => /\b(p and l|pnl|profit|profits|profitability|loss|losses|how am i doing|how am i|performance|doing|am i winning|losing|making money|earning)\b/.test(normalize(t)),
+    handle: async (ctx) => {
+      if (!ctx.dashboard) return { reply: 'Dashboard data not loaded yet, sir.' }
+      const total = ctx.dashboard.portfolio.total_pnl ?? 0
+      const daily = ctx.dashboard.portfolio.daily_pnl ?? 0
+      const overall = total >= 0 ? 'up ' : 'down '
+      const today = daily >= 0 ? 'up ' : 'down '
+      
+      if (total >= 0) {
+        return { reply: `Total profit and loss is ${overall}${dollarsToWords(Math.abs(total))}. Today you are ${today}${dollarsToWords(Math.abs(daily))}, sir. A rare occasion for celebration.` }
+      }
+      return { reply: `Total profit and loss is ${overall}${dollarsToWords(Math.abs(total))}. Today you are ${today}${dollarsToWords(Math.abs(daily))}, sir. It could always be worse, though admittedly not by much.` }
+    } },
+
   { intent: 'query_positions',
-    matches: (t) => /\b(open positions|running trades|what.*trading|current trades|open trades)\b/.test(normalize(t)),
+    matches: (t) => /\b(open positions|running trades|what.*trading|current trades|open trades|holdings|portfolio|exposure|what am i holding)\b/.test(normalize(t)),
     handle: async (ctx) => {
       if (!ctx.dashboard) return { reply: 'Dashboard data not loaded yet, sir.' }
       const open = ctx.dashboard.portfolio.open_positions ?? 0
       const closed = ctx.dashboard.portfolio.closed_trades ?? 0
       const exposure = ctx.dashboard.portfolio.at_risk ?? 0
-      
-      if (open === 0) return { reply: `You have no open positions at present, sir. Your total exposure is zero.` }
-      
+
+      if (open === 0) return { reply: `You have no open positions at present, sir. Your total exposure is zero. A clean slate, as it were.` }
+
       let reply = `You currently hold ${numberToWords(open)} open position${open === 1 ? '' : 's'} with a total of ${dollarsToWords(exposure)} at risk. `
       reply += `To date, you have closed ${numberToWords(closed)} trade${closed === 1 ? '' : 's'}. `
-      return { reply }
-    } },
-
-  { intent: 'query_markets',
-    matches: (t) => /\b(market status|what.*market|how many markets|market update)\b/.test(normalize(t)),
-    handle: async (ctx) => {
-      if (!ctx.dashboard || !ctx.dashboard.scanner.rows) return { reply: 'Dashboard data not loaded yet, sir.' }
-      
-      const rows = ctx.dashboard.scanner.rows
-      const total = rows.length
-      const withSignals = rows.filter(r => r.signals && r.signals.length > 0).length
-      
-      let reply = `I am currently tracking ${numberToWords(total)} markets, sir. `
-      if (withSignals > 0) {
-        reply += `${numberToWords(withSignals)} of them are showing active algorithmic signals. `
-      } else {
-        reply += `The markets are relatively quiet at present.`
+      if (closed > 0 && (ctx.dashboard.portfolio.win_rate ?? 0) < 0.3) {
+        reply += `I would suggest reviewing the strategy performance. The win rate is looking rather thin.`
       }
       return { reply }
     } },
 
+  { intent: 'query_drawdown',
+    matches: (t) => /\b(drawdown|max drawdown|worst loss|biggest loss|how bad|down bad)\b/.test(normalize(t)),
+    handle: async (ctx) => {
+      if (!ctx.dashboard) return { reply: 'Dashboard data not loaded yet, sir.' }
+      const dd = (ctx.dashboard.portfolio.max_drawdown ?? 0) * 100
+      if (dd < 1) return { reply: `Maximum drawdown is a trifling ${percentToWords(dd)}, sir. Practically a rounding error.` }
+      if (dd < 5) return { reply: `Maximum drawdown is ${percentToWords(dd)}, sir. Not ideal, but not catastrophic.` }
+      return { reply: `Maximum drawdown is ${percentToWords(dd)}, sir. I would suggest a stiff drink, though I appreciate that is not strictly within my remit.` }
+    } },
+
+  // ---- Market Awareness (Extensive) ----
+  { intent: 'query_markets',
+    matches: (t) => /\b(market status|what.*market|how many markets|market update|watch list|watchlist|what.*watching|scanning|tracking|how many.*tracking)\b/.test(normalize(t)),
+    handle: async (ctx) => {
+      if (!ctx.dashboard || !ctx.dashboard.scanner.rows) return { reply: 'Dashboard data not loaded yet, sir.' }
+      const rows = ctx.dashboard.scanner.rows
+      const total = rows.length
+      const withSignals = rows.filter(r => r.signals && r.signals.length > 0).length
+
+      let reply = `I am currently tracking ${numberToWords(total)} markets, sir. `
+      if (withSignals > 0) {
+        reply += `${numberToWords(withSignals)} of them are showing active algorithmic signals. `
+        reply += `Would you like me to read out the top signals?`
+      } else {
+        reply += `The markets are relatively quiet at present. No actionable signals.`
+      }
+      return { reply }
+    } },
+
+  // ---- Knowledge Vault & Research ----
   { intent: 'query_research',
-    matches: (t) => /\b(search (the )?library|what do (the )?books say|search (the )?research)\b/.test(normalize(t)),
+    matches: (t) => /\b(search (the )?library|what do (the )?books say|search (the )?research|what is in (the )?library|check (the )?books|look up)\b/.test(normalize(t)),
     handle: async (ctx, transcript) => {
-      const query = transcript.replace(/\b(search|the|library|books|say|research|what|do)\b/gi, '').trim()
-      
+      const query = transcript.replace(/\b(search|the|library|books|say|research|what|do|is|in|check|look|up)\b/gi, '').trim()
       if (!query) return { reply: 'What would you like me to search for in the library, sir?' }
       
       try {
@@ -199,20 +238,90 @@ const COMMANDS: ParsedCommand[] = [
     } },
 
   { intent: 'query_vault',
-    matches: (t) => /\b(check (the )?vault|what is in (the )?vault|recall from vault)\b/.test(normalize(t)),
+    matches: (t) => /\b(check (the )?vault|what is in (the )?vault|recall from vault|knowledge vault)\b/.test(normalize(t)),
     handle: async (ctx) => {
       if (!ctx.dashboard || !ctx.dashboard.library) return { reply: 'Dashboard data not loaded yet, sir.' }
-      
       const lib = ctx.dashboard.library
-      if (lib.error) {
-        return { reply: 'The knowledge vault is currently disabled, sir.' }
-      }
-      
+      if (lib.error) return { reply: 'The knowledge vault is currently disabled, sir.' }
       return { reply: `The knowledge vault is active. Your notes are safe.` }
     } },
 
+  // ---- System Status ----
+  { intent: 'query_status',
+    matches: (t) => /\b(status|system|health|are you (alive|ok|online)|are we ready|can we trade|ready to trade)\b/.test(normalize(t)),
+    handle: async (ctx) => {
+      if (!ctx.dashboard) return { reply: 'Dashboard data not loaded yet, sir.' }
+      const status = ctx.dashboard.system.status
+      const mode = ctx.dashboard.system.mode
+      const gate = ctx.dashboard.gate
+
+      let reply = `The system is ${status} and running in ${mode} mode, sir. `
+      if (gate && gate.approved_for_paper && gate.approved_for_paper.length > 0) {
+        reply += `We have ${numberToWords(gate.approved_for_paper.length)} strategies currently approved for paper trading. `
+      } else {
+        reply += `Currently, no strategies are approved for live trading. We are strictly in the research phase. `
+      }
+      return { reply }
+    } },
+
+  // ---- Directive Command Center ----
+  { intent: 'set_directive',
+    matches: (t) => /\b(do not lose|lose more than|consecutive losses|close down|survival mode|set (a )?directive|shut down if|lose.*in a row)\b/.test(normalize(t)),
+    handle: async (ctx, transcript) => {
+      try {
+        const res = await api.post('/directives/directive', { text: transcript })
+        return { reply: res.data.reply || 'Directive applied, sir.' }
+      } catch {
+        return { reply: 'I could not record that directive, sir. The platform may be offline.' }
+      }
+    } },
+
+  { intent: 'resume_platform',
+    matches: (t) => /\b(resume trading|resume the platform|restart trading|unterminate|start trading again|wake up)\b/.test(normalize(t)),
+    handle: async () => {
+      try {
+        await api.post('/directives/resume', { confirm: 'RESUME' })
+        return { reply: 'Trading resumed, sir. Do try not to make me regret it.' }
+      } catch {
+        return { reply: 'I could not resume, sir. The directive engine is unavailable.' }
+      }
+    } },
+
+  { intent: 'query_directives',
+    matches: (t) => /\b(what are (my|the) directives|check directives|show directives|platform rules|survival mode|current rules)\b/.test(normalize(t)),
+    handle: async () => {
+      try {
+        const res = await api.get('/directives/state')
+        const rules = res.data.rules
+        const streak = res.data.streak
+        const term = res.data.terminated
+        let reply = `Directives in force: maximum ${numberToWords(rules.max_consecutive_losses)} consecutive losses. `
+        reply += `Survival mode is ${rules.survival_mode ? 'active' : 'inactive'}. `
+        reply += `Current streak: ${numberToWords(streak.consecutive_losses)} losses, ${numberToWords(streak.consecutive_wins)} wins. `
+        if (term.terminated) reply += `The platform is currently terminated, sir. You may say "resume trading" to revive it. `
+        return { reply }
+      } catch {
+        return { reply: 'I cannot read the directive state, sir.' }
+      }
+    } },
+
+  { intent: 'query_leaderboard',
+    matches: (t) => /\b(who is (the )?top trader|leaderboard|best traders|copy trade|top performing|best performing)\b/.test(normalize(t)),
+    handle: async () => {
+      try {
+        const res = await api.get('/directives/leaderboard')
+        const traders = res.data.traders || []
+        if (traders.length === 0) return { reply: 'The leaderboard is unavailable, sir.' }
+        const top = traders[0]
+        return { reply: `The top trader is ${top.username || top.address.slice(0, 8)}, with ${dollarsToWords(top.pnl_usd)} in profit.` }
+      } catch {
+        return { reply: 'I cannot reach the leaderboard, sir.' }
+      }
+    } },
+
+  // ---- Actions with Rich Synopsis ----
   { intent: 'scan_markets',
-    matches: (t) => /\b(scan markets|run a scan|scan the markets|refresh markets|check markets)\b/.test(normalize(t)),
+    matches: (t) => /\b(scan markets|run a scan|scan the markets|refresh markets|check markets|do a scan|scan now)\b/.test(normalize(t)),
     handle: async (ctx) => {
       ctx.navigate('/markets')
       try {
@@ -229,9 +338,7 @@ const COMMANDS: ParsedCommand[] = [
         const withSignals = rows.filter(r => r.signals && r.signals.length > 0)
         
         let reply = `Scan complete, sir. I have navigated to the markets page. `
-        if (topVol) {
-          reply += `The most active market by volume is "${topVol.question}". `
-        }
+        if (topVol) reply += `The most active market by volume is "${topVol.question}". `
         
         if (withSignals.length > 0) {
           reply += `I am detecting active signals on ${numberToWords(withSignals.length)} markets. `
