@@ -28,6 +28,8 @@ import Strategies from './pages/Strategies'
 import Research from './pages/Research'
 import Library from './pages/Library'
 import Settings from './pages/Settings'
+import EnsoBlue from './pages/EnsoBlue'
+import { authHeaders } from './api/token'
 import { useNavigate } from 'react-router-dom'
 import { useVoiceInput } from './api/useVoiceInput'
 import { dispatchVoiceCommand, unknownCommandReply } from './api/voiceCommands'
@@ -111,7 +113,7 @@ function Layout() {
     try {
       const response = await fetch('/api/voice/synthesize', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ text }),
       })
 
@@ -188,6 +190,7 @@ export default function App() {
         <Route path="/research" element={<Research />}
         />
         <Route path="/library" element={<Library />} />
+        <Route path="/ensoblue" element={<EnsoBlue />} />
         <Route
           path="/settings" element={<Settings />}
         />

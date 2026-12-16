@@ -7,6 +7,7 @@
  */
 
 import axios from 'axios'
+import { getApiToken } from './token'
 
 export const api = axios.create({
   baseURL: '/api',
@@ -14,6 +15,14 @@ export const api = axios.create({
   headers: {
     'Accept': 'application/json',
   },
+})
+
+// The JARVIS API token, if the owner has entered one in Settings, goes on every request.
+// It is kept in this browser only (never in the built code); see api/token.ts.
+api.interceptors.request.use((config) => {
+  const token = getApiToken()
+  if (token) config.headers.set('Authorization', `Bearer ${token}`)
+  return config
 })
 
 export interface DashboardResponse {
