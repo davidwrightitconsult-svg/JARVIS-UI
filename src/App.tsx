@@ -42,7 +42,7 @@ function Layout() {
   const navigate = useNavigate()
   const voice = useVoiceInput()
   const [voiceMessages, setVoiceMessages] = useState<VoiceMessage[]>([])
-  const [lastHandled, setLastHandled] = useState<string>('')
+  const lastHandledRef = useRef<string>('')
   const voiceMsgIdRef = useRef<number>(0)
 
   useEffect(() => {
@@ -73,39 +73,6 @@ function Layout() {
     }
   }
 
-  // Handle transcribed voice commands
-  useEffect(() => {
-    if (!voice.transcript || voice.transcript === lastHandled) return
-    setLastHandled(voice.transcript)
-    console.log('[VOICE] Transcript:', JSON.stringify(voice.transcript))
-
-    // Add the "heard" message
-    const heardId = voiceMsgIdRef.current++
-    setVoiceMessages((prev) => [
-      ...prev.slice(-4),
-      { id: heardId, kind: 'heard', text: voice.transcript },
-    ])
-
-    // Dispatch
-    dispatchVoiceCommand(voice.transcript, {
-      navigate,
-      refreshDashboard,
-      dashboard: data,
-    }).then((result) => {
-      const reply = result?.reply ?? unknownCommandReply(voice.transcript)
-      const replyId = voiceMsgIdRef.current++
-      setVoiceMessages((prev) => [
-        ...prev.slice(-4),
-        { id: replyId, kind: 'reply', text: reply },
-      ])
-      // Speak
-      speak(reply)
-      if (result?.refresh) {
-        refreshDashboard()
-      }
-    })
-  }, [voice.transcript, lastHandled, data, navigate])
-
   // Speak using ElevenLabs via secure backend proxy
   const speak = async (text: string) => {
     if (!text.trim()) return
@@ -133,6 +100,40 @@ function Layout() {
       console.warn('TTS request failed:', error)
     }
   }
+
+  // Handle transcribed voice commands
+  useEffect(() => {
+    if (!voice.transcript || voice.transcript === lastHandledRef.current) return
+    lastHandledRef.current = voice.transcript
+    console.log('[VOICE] Transcript:', JSON.stringify(voice.transcript))
+
+    // Add the "heard" message
+    const heardId = voiceMsgIdRef.current++
+    setVoiceMessages((prev) => [
+      ...prev.slice(-4),
+      { id: heardId, kind: 'heard', text: voice.transcript },
+    ])
+
+    // Dispatch
+    dispatchVoiceCommand(voice.transcript, {
+      navigate,
+      refreshDashboard,
+      dashboard: data,
+    }).then((result) => {
+      const reply = result?.reply ?? unknownCommandReply(voice.transcript)
+      const replyId = voiceMsgIdRef.current++
+      setVoiceMessages((prev) => [
+        ...prev.slice(-4),
+        { id: replyId, kind: 'reply', text: reply },
+      ])
+      // Speak
+      speak(reply)
+      if (result?.refresh) {
+        refreshDashboard()
+      }
+    })
+  }, [voice.transcript, data, navigate])
+
    return ( 
     <div className="h-screen w-screen flex flex-col bg-jarvis-bg text-jarvis-text overflow-hidden">
       <TopBar

@@ -71,10 +71,11 @@ export default function Orb({
   const pulses = useOrbPulses(latestEvent, densityMode)
 
   const [t, setT] = useState(0)
-  const startRef = useRef<number>(performance.now())
+  const startRef = useRef<number>(0)
 
   useEffect(() => {
     let rafId = 0
+    startRef.current = performance.now()
     const tick = () => {
       const elapsed = (performance.now() - startRef.current) / 1000
       setT(elapsed)
