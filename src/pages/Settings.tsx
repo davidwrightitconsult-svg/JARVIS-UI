@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { Activity, Settings as SettingsIcon, Shield } from 'lucide-react'
 import { Panel, Row, StatusDot } from '../components/ui/shared'
 import { api } from '../api/client'
+import ApiTokenPanel from '../components/ApiTokenPanel'
 
 interface StateResponse {
   status: string
@@ -114,9 +115,12 @@ export default function Settings() {
 
   if (error) {
     return (
-      <div className="panel max-w-lg mx-auto mt-12">
-        <div className="panel-header text-jarvis-red">Error</div>
-        <div className="panel-body text-sm font-mono">{error}</div>
+      <div className="max-w-lg mx-auto mt-12 space-y-4">
+        <div className="panel">
+          <div className="panel-header text-jarvis-red">Error</div>
+          <div className="panel-body text-sm font-mono">{error}</div>
+        </div>
+        <ApiTokenPanel />
       </div>
     )
   }
@@ -125,6 +129,7 @@ export default function Settings() {
 
   return (
     <div className="h-full flex flex-col gap-4">
+      <ApiTokenPanel />
       <div className="grid grid-cols-12 gap-4">
         <div className="col-span-4">
           <Panel title="System State" icon={SettingsIcon}>

@@ -207,7 +207,7 @@ export default function Home() {
         const detail: MarketDetail = {
           market_id: m.market_id,
           question: m.question,
-          outcome: (m as any).outcome ?? 'Yes',
+          outcome: (m as { outcome?: string }).outcome ?? 'Yes',
           price: m.price,
           change_24h: m.change_24h,
           volume_24h: m.volume_24h,

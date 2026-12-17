@@ -11,6 +11,7 @@ import {
   Brain as BrainIcon,
   Home,
   LineChart,
+  Megaphone,
   ScrollText,
   Settings as SettingsIcon,
   Shield,
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { to: '/strategies', icon: BrainIcon, label: 'Strategies' },
   { to: '/research', icon: ScrollText, label: 'Research' },
   { to: '/library', icon: BookOpen, label: 'Library' },
+  { to: '/ensoblue', icon: Megaphone, label: 'ENSOBlue' },
   { to: '/settings', icon: SettingsIcon, label: 'Settings' },
 ]
 

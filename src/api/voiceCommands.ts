@@ -90,10 +90,6 @@ function percentToWords(n: number): string {
   return numberToWords(n) + ' percent'
 }
 
-function formatSignal(signal: string): string {
-  return signal.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())
-}
-
 // ---- Command registry ----
 
 const COMMANDS: ParsedCommand[] = [
@@ -220,7 +216,7 @@ const COMMANDS: ParsedCommand[] = [
   // ---- Knowledge Vault & Research ----
   { intent: 'query_research',
     matches: (t) => /\b(search (the )?library|what do (the )?books say|search (the )?research|what is in (the )?library|check (the )?books|look up)\b/.test(normalize(t)),
-    handle: async (ctx, transcript) => {
+    handle: async (_ctx, transcript) => {
       const query = transcript.replace(/\b(search|the|library|books|say|research|what|do|is|in|check|look|up)\b/gi, '').trim()
       if (!query) return { reply: 'What would you like me to search for in the library, sir?' }
       
@@ -232,7 +228,7 @@ const COMMANDS: ParsedCommand[] = [
           return { reply: `According to the library, sir: "${snippet}..."` }
         }
         return { reply: `I searched the library for "${query}", sir, but found nothing of relevance.` }
-      } catch (e) {
+      } catch {
         return { reply: 'I am afraid the research library is offline, sir.' }
       }
     } },
@@ -267,7 +263,7 @@ const COMMANDS: ParsedCommand[] = [
   // ---- Directive Command Center ----
   { intent: 'set_directive',
     matches: (t) => /\b(do not lose|lose more than|consecutive losses|close down|survival mode|set (a )?directive|shut down if|lose.*in a row)\b/.test(normalize(t)),
-    handle: async (ctx, transcript) => {
+    handle: async (_ctx, transcript) => {
       try {
         const res = await api.post('/directives/directive', { text: transcript })
         return { reply: res.data.reply || 'Directive applied, sir.' }

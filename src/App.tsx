@@ -28,6 +28,8 @@ import Strategies from './pages/Strategies'
 import Research from './pages/Research'
 import Library from './pages/Library'
 import Settings from './pages/Settings'
+import EnsoBlue from './pages/EnsoBlue'
+import { authHeaders } from './api/token'
 import { useNavigate } from 'react-router-dom'
 import { useVoiceInput } from './api/useVoiceInput'
 import { dispatchVoiceCommand, unknownCommandReply } from './api/voiceCommands'
@@ -40,7 +42,7 @@ function Layout() {
   const navigate = useNavigate()
   const voice = useVoiceInput()
   const [voiceMessages, setVoiceMessages] = useState<VoiceMessage[]>([])
-  const [lastHandled, setLastHandled] = useState<string>('')
+  const lastHandledRef = useRef<string>('')
   const voiceMsgIdRef = useRef<number>(0)
 
   useEffect(() => {
@@ -71,10 +73,38 @@ function Layout() {
     }
   }
 
+  // Speak using ElevenLabs via secure backend proxy
+  const speak = async (text: string) => {
+    if (!text.trim()) return
+
+    try {
+      const response = await fetch('/api/voice/synthesize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ text }),
+      })
+
+      if (!response.ok) {
+        console.warn('TTS failed:', response.status)
+        return
+      }
+
+      const audioBlob = await response.blob()
+      const audioUrl = URL.createObjectURL(audioBlob)
+      const audio = new Audio(audioUrl)
+
+      await audio.play()
+
+      audio.onended = () => URL.revokeObjectURL(audioUrl)
+    } catch (error) {
+      console.warn('TTS request failed:', error)
+    }
+  }
+
   // Handle transcribed voice commands
   useEffect(() => {
-    if (!voice.transcript || voice.transcript === lastHandled) return
-    setLastHandled(voice.transcript)
+    if (!voice.transcript || voice.transcript === lastHandledRef.current) return
+    lastHandledRef.current = voice.transcript
     console.log('[VOICE] Transcript:', JSON.stringify(voice.transcript))
 
     // Add the "heard" message
@@ -102,35 +132,8 @@ function Layout() {
         refreshDashboard()
       }
     })
-  }, [voice.transcript, lastHandled, data, navigate])
+  }, [voice.transcript, data, navigate])
 
-  // Speak using ElevenLabs via secure backend proxy
-  const speak = async (text: string) => {
-    if (!text.trim()) return
-
-    try {
-      const response = await fetch('/api/voice/synthesize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-      })
-
-      if (!response.ok) {
-        console.warn('TTS failed:', response.status)
-        return
-      }
-
-      const audioBlob = await response.blob()
-      const audioUrl = URL.createObjectURL(audioBlob)
-      const audio = new Audio(audioUrl)
-
-      await audio.play()
-
-      audio.onended = () => URL.revokeObjectURL(audioUrl)
-    } catch (error) {
-      console.warn('TTS request failed:', error)
-    }
-  }
    return ( 
     <div className="h-screen w-screen flex flex-col bg-jarvis-bg text-jarvis-text overflow-hidden">
       <TopBar
@@ -188,6 +191,7 @@ export default function App() {
         <Route path="/research" element={<Research />}
         />
         <Route path="/library" element={<Library />} />
+        <Route path="/ensoblue" element={<EnsoBlue />} />
         <Route
           path="/settings" element={<Settings />}
         />
