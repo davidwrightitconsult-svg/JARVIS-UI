@@ -5,6 +5,7 @@
 
 import type { DashboardResponse } from './client'
 import { api } from './client'
+import { ask as askEnsoBlue, describeError } from './ensoblue'
 
 export interface CommandContext {
   navigate: (path: string) => void
@@ -90,9 +91,65 @@ function percentToWords(n: number): string {
   return numberToWords(n) + ' percent'
 }
 
+// ---- ENSOBlue (affiliate platform) ----
+
+// Speech recognition rarely spells the name the same way twice.
+const ENSOBLUE_WORD = /\b(?:ensoblue|enso blue|enzo blue|ensa blue|enso blu|enzo blu)\b/
+
+function isEnsoBlue(text: string): boolean {
+  return ENSOBLUE_WORD.test(normalize(text))
+}
+
+/** The question without the trigger word and filler: "hey Alfred, ask ENSOBlue how ..." -> "how ...". */
+export function ensoBlueQuestion(transcript: string): string {
+  return normalize(transcript)
+    .replace(ENSOBLUE_WORD, ' ')
+    .replace(/^\s*(?:(?:hey|ok|okay|alfred|jarvis|please|ask|tell me|on|about|in|to|for)\b\s*)+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Replies are read aloud: no markdown, no tables. */
+function forSpeech(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[*_`#>|]/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+const SPOKEN_STYLE = ' (Answer for speech: two or three short sentences, plain words, no lists or tables.)'
+
+async function handleEnsoBlue(ctx: CommandContext, transcript: string): Promise<CommandResult> {
+  const question = ensoBlueQuestion(transcript)
+  if (!question || /^(?:open|show|go to|display)\b/.test(question)) {
+    ctx.navigate('/ensoblue')
+    return { reply: 'Opening ENSOBlue, sir.' }
+  }
+  try {
+    const answer = await askEnsoBlue(question + SPOKEN_STYLE)
+    let reply = forSpeech(answer.reply) || 'ENSOBlue had nothing to say, sir.'
+    const waiting = answer.pending_actions.length
+    if (waiting > 0) {
+      reply += waiting === 1
+        ? ' I have proposed one action; it awaits your approval on the ENSOBlue page.'
+        : ` I have proposed ${numberToWords(waiting)} actions; they await your approval on the ENSOBlue page.`
+    }
+    return { reply }
+  } catch (e) {
+    const { message, needsToken } = describeError(e)
+    if (needsToken) return { reply: 'I need the JARVIS API token for ENSOBlue, sir. You can add it in Settings.' }
+    return { reply: `ENSOBlue could not answer, sir. ${message}` }
+  }
+}
+
 // ---- Command registry ----
 
 const COMMANDS: ParsedCommand[] = [
+  // ---- ENSOBlue: first, so "hey ENSOBlue ..." is not taken for a greeting ----
+  { intent: 'ensoblue', matches: isEnsoBlue, handle: handleEnsoBlue },
+
   // ---- Conversational ----
   { intent: 'greeting',
     matches: (t) => /\b(hello|hi|hey|good (morning|afternoon|evening)|greetings)\b/.test(normalize(t)),
