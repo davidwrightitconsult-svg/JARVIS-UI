@@ -21,13 +21,35 @@ export interface EnsoBlueStatus {
     ensoblue: string | null
     ai_service_online: boolean | null
     ai_keys: Record<string, boolean> | null
-    clickbank_sync_configured: boolean | null
-    clickbank_accounts: string[] | null
-    clickbank_sync_every_hours: number | null
-    last_sync: { at: string | null; ok: boolean | null; message: string | null } | null
-    last_successful_sync: string | null
+    marketplaces?: MarketplaceStatus[]
   }
   token_budget?: Record<string, number | string>
+}
+
+export interface MarketplaceStatus {
+  key: string
+  name: string
+  set_up: boolean
+  missing_settings?: string[]
+  accounts?: string[]
+  sync_every_hours?: number
+  last_sync?: { at: string | null; ok: boolean | null; message: string | null }
+  last_successful_sync?: string
+}
+
+// One marketplace's results; a missing figure is one the marketplace doesn't report
+export interface MarketplaceRow {
+  key: string
+  name: string
+  set_up: boolean
+  product_earnings?: number
+  product_sales?: number
+  products_with_activity?: number
+  tracked_campaigns?: number
+  campaign_clicks?: number
+  campaign_revenue?: number
+  clicks_are?: string
+  last_sync?: { at: string | null; ok: boolean | null }
 }
 
 export interface CampaignView {
@@ -37,6 +59,7 @@ export interface CampaignView {
   product: string | null
   tracking_id: string | null
   results_from: string | null
+  tracked_by?: string[]
   clicks: number | null
   conversions?: number | null
   revenue?: number | null
@@ -51,14 +74,14 @@ export interface ProductView {
   vendor: string | null
   profitability_score: number | null
   data_is_stale: boolean
-  your_clickbank_results?: { hops?: number; net_sales?: number; net_earnings?: number } | null
+  your_results?: { marketplace?: string; clicks?: number; net_sales?: number; net_earnings?: number } | null
 }
 
 export interface EnsoBlueSummary {
   campaigns: {
     count: number
     by_status: Record<string, number>
-    tracked_by_clickbank: number
+    tracked_by_a_marketplace: number
     revenue: number
     spend: number
     roi_percent: number | null
@@ -69,9 +92,10 @@ export interface EnsoBlueSummary {
   products: {
     count: number
     stale_over_14_days: number
-    with_your_clickbank_activity: number
+    with_your_marketplace_activity: number
     top_by_your_earnings: ProductView[]
   }
+  marketplaces?: MarketplaceRow[] | null
 }
 
 export type PendingStatus = 'pending' | 'done' | 'failed' | 'unknown' | 'rejected' | 'expired'
@@ -118,7 +142,7 @@ export async function ask(question: string): Promise<AskReply> {
   return (await api.post<AskReply>('/ensoblue/ask', { question, source: 'jarvis-ui' }, { timeout: 180000 })).data
 }
 
-// Approving runs the action; a ClickBank sync or ad copy can take up to ~3 minutes.
+// Approving runs the action; a marketplace sync or ad copy can take up to ~3 minutes.
 export async function decide(id: number, approve: boolean): Promise<PendingAction> {
   const verb = approve ? 'approve' : 'reject'
   return (await api.post<PendingAction>(`/ensoblue/pending/${id}/${verb}`, null, { timeout: 240000 })).data
