@@ -2,7 +2,7 @@
  * ENSOBlue — the affiliate-marketing platform, through Jarvis.
  *
  * Data sources: /api/ensoblue/status, /summary, /pending; actions: /ask, /pending/{id}/approve|reject.
- * Jarvis only proposes changes (draft campaigns, ClickBank syncs, ad copy); they run when
+ * Jarvis only proposes changes (draft campaigns, marketplace syncs, ad copy); they run when
  * approved here. Everything needs the JARVIS API token (Settings).
  */
 
@@ -30,7 +30,8 @@ const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleSt
 
 const SKILL_LABELS: Record<string, string> = {
   create_draft_campaign: 'Create draft campaign',
-  run_clickbank_sync: 'Run ClickBank sync',
+  run_marketplace_sync: 'Run marketplace sync',
+  run_clickbank_sync: 'Run ClickBank sync',  // queued before the rename
   generate_ad_copy: 'Generate ad copy (uses Anthropic credits)',
 }
 
@@ -174,7 +175,6 @@ export default function EnsoBlue() {
 
 function ConnectionPanel({ status }: { status: EnsoBlueStatus | null }) {
   const eb = status?.ensoblue
-  const lastSync = eb?.last_sync
   const budget = status?.token_budget
   return (
     <Panel title="Connection" className="xl:col-span-1">
@@ -190,8 +190,12 @@ function ConnectionPanel({ status }: { status: EnsoBlueStatus | null }) {
         </div>
         {status?.error && <div className="text-jarvis-red">{status.error}</div>}
         <Row label="AI service" value={eb?.ai_service_online ? 'Online' : eb ? 'Offline' : '—'} />
-        <Row label="ClickBank accounts" value={eb?.clickbank_accounts?.join(', ') || 'None set'} />
-        <Row label="Last sync" value={lastSync ? `${when(lastSync.at)} · ${lastSync.ok ? 'OK' : 'failed'}` : 'Never'} />
+        {(eb?.marketplaces ?? []).map((m) => (
+          <Row key={m.key} label={m.name}
+               value={!m.set_up ? 'Not set up'
+                 : m.last_sync ? `${when(m.last_sync.at)} · ${m.last_sync.ok ? 'OK' : m.last_sync.ok === false ? 'failed' : 'running'}`
+                 : 'Never synced'} />
+        ))}
         <Row label="Ask (Claude)" value={status?.claude_available ? status.model : 'No Anthropic key'} />
         {typeof budget?.used === 'number' && typeof budget.daily_limit === 'number' && (
           <Row label="Tokens today" value={`${count(budget.used)} / ${count(budget.daily_limit)}`} />
@@ -238,7 +242,7 @@ function SummaryPanel({ summary, reachable }: { summary: EnsoBlueSummary | null;
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs font-mono">
           <div>
             <div className="text-[10px] uppercase tracking-wider text-jarvis-textMuted mb-1">
-              Top campaigns by revenue · {c.tracked_by_clickbank} tracked by ClickBank
+              Top campaigns by revenue · {c.tracked_by_a_marketplace} tracked by a marketplace
             </div>
             {c.top_by_revenue.length === 0 ? (
               <div className="text-jarvis-textMuted">No campaigns yet.</div>
@@ -263,15 +267,15 @@ function SummaryPanel({ summary, reachable }: { summary: EnsoBlueSummary | null;
               Research products · {p.count} total · {p.stale_over_14_days} not updated in 14+ days
             </div>
             {p.top_by_your_earnings.length === 0 ? (
-              <div className="text-jarvis-textMuted">No ClickBank earnings matched to products yet.</div>
+              <div className="text-jarvis-textMuted">No marketplace earnings matched to products yet.</div>
             ) : (
               <table className="w-full">
                 <tbody>
                   {p.top_by_your_earnings.map((x) => (
                     <tr key={x.id} className="border-b border-jarvis-gridline last:border-0">
                       <td className="py-1 text-jarvis-text">{x.name}</td>
-                      <td className="py-1 text-right text-jarvis-textDim">{count(x.your_clickbank_results?.hops)} hops</td>
-                      <td className="py-1 text-right text-jarvis-text">{money(x.your_clickbank_results?.net_earnings)}</td>
+                      <td className="py-1 text-right text-jarvis-textDim">{x.your_results?.marketplace ?? ''}</td>
+                      <td className="py-1 text-right text-jarvis-text">{money(x.your_results?.net_earnings)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -279,6 +283,41 @@ function SummaryPanel({ summary, reachable }: { summary: EnsoBlueSummary | null;
             )}
           </div>
         </div>
+        {summary.marketplaces && summary.marketplaces.length > 0 && (
+          <div className="text-xs font-mono">
+            <div className="text-[10px] uppercase tracking-wider text-jarvis-textMuted mb-1">
+              By marketplace · product earnings and campaign revenue overlap, so they are not added
+            </div>
+            <table className="w-full">
+              <thead>
+                <tr className="text-[10px] text-jarvis-textMuted text-left">
+                  <th className="py-1 font-normal">Marketplace</th>
+                  <th className="py-1 font-normal text-right">Product earnings</th>
+                  <th className="py-1 font-normal text-right">Sales</th>
+                  <th className="py-1 font-normal text-right">Tracked campaigns</th>
+                  <th className="py-1 font-normal text-right">Campaign revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.marketplaces.map((m) => (
+                  <tr key={m.key} className="border-b border-jarvis-gridline last:border-0">
+                    <td className="py-1 text-jarvis-text">{m.name}</td>
+                    {m.set_up ? (
+                      <>
+                        <td className="py-1 text-right text-jarvis-text">{money(m.product_earnings)}</td>
+                        <td className="py-1 text-right text-jarvis-textDim">{count(m.product_sales)}</td>
+                        <td className="py-1 text-right text-jarvis-textDim">{count(m.tracked_campaigns)}</td>
+                        <td className="py-1 text-right text-jarvis-text">{money(m.campaign_revenue)}</td>
+                      </>
+                    ) : (
+                      <td colSpan={4} className="py-1 text-right text-jarvis-textMuted">Not set up in ENSOBlue</td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </Panel>
   )
@@ -286,8 +325,9 @@ function SummaryPanel({ summary, reachable }: { summary: EnsoBlueSummary | null;
 
 const EXAMPLES = [
   'How are my campaigns doing?',
+  'Which marketplace earns me the most?',
   'Which research products have the best scores?',
-  'Sync ClickBank',
+  'Sync all marketplaces',
 ]
 
 function AskPanel({ onPendingChange, claudeAvailable }: { onPendingChange: () => void; claudeAvailable: boolean }) {
@@ -331,7 +371,7 @@ function AskPanel({ onPendingChange, claudeAvailable }: { onPendingChange: () =>
           {entries.length === 0 && claudeAvailable && (
             <div className="space-y-2">
               <div className="text-xs text-jarvis-textMuted">
-                Jarvis can look up campaigns, products, ClickBank results and activity. Anything that would change
+                Jarvis can look up campaigns, products, marketplace results and activity. Anything that would change
                 ENSOBlue is only proposed, and appears under Approvals.
               </div>
               <div className="flex flex-wrap gap-2">
